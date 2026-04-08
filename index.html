@@ -1,0 +1,1492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Kainan Pro — Catering Management System</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body,#root{height:100%;width:100%;}
+body{background:#0d0f14;overflow:hidden;}
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:#0d0f14;}
+::-webkit-scrollbar-thumb{background:#2a2218;border-radius:3px;}
+button{cursor:pointer;font-family:'DM Sans',sans-serif;transition:opacity .15s;}
+button:hover{opacity:.8;}
+input,select,textarea{font-family:'DM Sans',sans-serif;outline:none;}
+input:focus,select:focus{border-color:#d4a843!important;box-shadow:0 0 0 2px rgba(212,168,67,.2);}
+select{-webkit-appearance:none;appearance:none;}
+.fade{animation:fadeIn .2s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:translateY(0);}}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.5;}}
+.pulse{animation:pulse 2s infinite;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+
+/* ════════════════════════════════════════
+   GLOBAL CONSTANTS
+════════════════════════════════════════ */
+var useState   = React.useState;
+var useMemo    = React.useMemo;
+var useCallback= React.useCallback;
+var useEffect  = React.useEffect;
+
+var C = {
+  bg:"#0d0f14", surface:"#13150f", border:"#2a2218",
+  gold:"#d4a843", text:"#e8e0d0", muted:"#7a6a4a", dim:"#5a4e36",
+  green:"#4caf7d", red:"#e05555", blue:"#5b8de0", amber:"#e9a23b"
+};
+
+var CAT_COLOR = {
+  Main:"#d4a843", Staple:"#6ea87a", Noodles:"#7eb3d4",
+  Appetizer:"#c47eb0", Dessert:"#d47e7e", Pasta:"#e09a5a"
+};
+
+var STATUS_COLOR = {
+  Confirmed:"#4caf7d", Pending:"#e9a23b",
+  Cancelled:"#e05555", Completed:"#5b8de0"
+};
+
+var MONTH_NAMES = ["January","February","March","April","May","June",
+  "July","August","September","October","November","December"];
+
+var EXP_CATS = ["Raw Materials","Labor","Transport","Equipment","Utilities","Other"];
+
+var TABS = [
+  {id:"dashboard", label:"Dashboard"},
+  {id:"orders",    label:"Orders"},
+  {id:"calendar",  label:"Calendar"},
+  {id:"inventory", label:"Inventory"},
+  {id:"po",        label:"Purchase Orders"},
+  {id:"finances",  label:"Finances"},
+];
+
+/* ════════════════════════════════════════
+   SEED DATA
+════════════════════════════════════════ */
+var INGREDIENTS_INIT = [
+  {id:"i1",  name:"Chicken",      unit:"kg",  cost:220, stock:15},
+  {id:"i2",  name:"Pork Belly",   unit:"kg",  cost:280, stock:8 },
+  {id:"i3",  name:"White Rice",   unit:"kg",  cost:55,  stock:50},
+  {id:"i4",  name:"Garlic",       unit:"kg",  cost:120, stock:3 },
+  {id:"i5",  name:"Onion",        unit:"kg",  cost:60,  stock:5 },
+  {id:"i6",  name:"Tomato",       unit:"kg",  cost:80,  stock:4 },
+  {id:"i7",  name:"Cooking Oil",  unit:"L",   cost:95,  stock:10},
+  {id:"i8",  name:"Soy Sauce",    unit:"L",   cost:75,  stock:6 },
+  {id:"i9",  name:"Vinegar",      unit:"L",   cost:45,  stock:4 },
+  {id:"i10", name:"Bay Leaf",     unit:"pcs", cost:5,   stock:30},
+  {id:"i11", name:"Eggs",         unit:"pcs", cost:9,   stock:60},
+  {id:"i12", name:"Flour",        unit:"kg",  cost:50,  stock:10},
+  {id:"i13", name:"Sugar",        unit:"kg",  cost:65,  stock:8 },
+  {id:"i14", name:"Butter",       unit:"kg",  cost:380, stock:3 },
+  {id:"i15", name:"Pasta",        unit:"kg",  cost:90,  stock:5 },
+  {id:"i16", name:"Bell Pepper",  unit:"kg",  cost:120, stock:2 },
+  {id:"i17", name:"Shrimp",       unit:"kg",  cost:450, stock:3 },
+  {id:"i18", name:"Lechon Sauce", unit:"L",   cost:85,  stock:4 },
+  {id:"i19", name:"Cream",        unit:"L",   cost:160, stock:2 },
+  {id:"i20", name:"Cheese",       unit:"kg",  cost:350, stock:2 },
+];
+
+var MENU_CATALOG = [
+  {id:"m1",  name:"Chicken Adobo",   category:"Main",      price_per_pax:95,
+   ingredients:[{id:"i1",qty:.2},{id:"i8",qty:.05},{id:"i9",qty:.03},{id:"i4",qty:.02},{id:"i10",qty:.5}]},
+  {id:"m2",  name:"Lechon Kawali",   category:"Main",      price_per_pax:130,
+   ingredients:[{id:"i2",qty:.25},{id:"i4",qty:.02},{id:"i18",qty:.03},{id:"i7",qty:.05}]},
+  {id:"m3",  name:"Steamed Rice",    category:"Staple",    price_per_pax:25,
+   ingredients:[{id:"i3",qty:.15}]},
+  {id:"m4",  name:"Pancit Canton",   category:"Noodles",   price_per_pax:70,
+   ingredients:[{id:"i15",qty:.1},{id:"i1",qty:.08},{id:"i16",qty:.05},{id:"i8",qty:.03},{id:"i7",qty:.02}]},
+  {id:"m5",  name:"Lomi",           category:"Noodles",   price_per_pax:65,
+   ingredients:[{id:"i15",qty:.12},{id:"i11",qty:.5},{id:"i1",qty:.08},{id:"i5",qty:.03}]},
+  {id:"m6",  name:"Shrimp Tempura", category:"Appetizer", price_per_pax:110,
+   ingredients:[{id:"i17",qty:.12},{id:"i12",qty:.05},{id:"i11",qty:.25},{id:"i7",qty:.05}]},
+  {id:"m7",  name:"Leche Flan",     category:"Dessert",   price_per_pax:55,
+   ingredients:[{id:"i11",qty:1.5},{id:"i13",qty:.05},{id:"i19",qty:.04}]},
+  {id:"m8",  name:"Buko Pandan",    category:"Dessert",   price_per_pax:45,
+   ingredients:[{id:"i13",qty:.04},{id:"i19",qty:.05},{id:"i20",qty:.02}]},
+  {id:"m9",  name:"Creamy Pasta",   category:"Pasta",     price_per_pax:80,
+   ingredients:[{id:"i15",qty:.12},{id:"i19",qty:.06},{id:"i20",qty:.04},{id:"i14",qty:.02}]},
+  {id:"m10", name:"Caldereta",      category:"Main",      price_per_pax:105,
+   ingredients:[{id:"i1",qty:.2},{id:"i6",qty:.08},{id:"i5",qty:.04},{id:"i4",qty:.02},{id:"i16",qty:.04}]},
+];
+
+var ORDERS_INIT = [
+  {id:"o1",client:"Santos Family",    event:"Silver Anniversary",date:"2026-04-20",pax:80,
+   venue:"Tagaytay Highlands",   contact:"09171234567",downpayment:15000,status:"Confirmed",
+   menus:["m1","m3","m7"],   notes:"Extra dessert table",     createdAt:"2026-04-01"},
+  {id:"o2",client:"Reyes Corporation",event:"Annual Gala",       date:"2026-04-25",pax:200,
+   venue:"SMX Convention Ctr",   contact:"09281112222",downpayment:50000,status:"Confirmed",
+   menus:["m2","m3","m4","m6","m9"],notes:"Buffet, 3 stations", createdAt:"2026-04-03"},
+  {id:"o3",client:"Dela Cruz Wedding",event:"Reception",          date:"2026-05-10",pax:150,
+   venue:"Manila Hotel Ballroom",contact:"09391231234",downpayment:30000,status:"Pending",
+   menus:["m1","m10","m3","m5","m7","m8"],notes:"Plated service",createdAt:"2026-04-05"},
+];
+
+var EXPENSES_INIT = [
+  {id:"e1",category:"Raw Materials",desc:"Market run - vegetables & spices",amount:4500,date:"2026-04-01",ref:"EXP-001"},
+  {id:"e2",category:"Labor",        desc:"Event staff wages - Santos",       amount:8000,date:"2026-04-02",ref:"EXP-002"},
+  {id:"e3",category:"Transport",    desc:"Delivery van rental",              amount:2500,date:"2026-04-03",ref:"EXP-003"},
+  {id:"e4",category:"Equipment",    desc:"Chafing dish rental",              amount:1800,date:"2026-04-04",ref:"EXP-004"},
+  {id:"e5",category:"Utilities",    desc:"Kitchen electricity - April",      amount:3200,date:"2026-04-05",ref:"EXP-005"},
+];
+
+var PO_INIT = [
+  {id:"po1",orderId:"o1",supplier:"Batangas Meat Supply",
+   items:[
+     {name:"Chicken",qty:16, unit:"kg", unitCost:220,total:3520},
+     {name:"Eggs",   qty:120,unit:"pcs",unitCost:9,  total:1080},
+   ],total:4600,status:"Sent",date:"2026-04-05"},
+];
+
+var BLANK_ORDER = {client:"",event:"",date:"",pax:"",venue:"",contact:"",downpayment:"",status:"Pending",menus:[],notes:""};
+var BLANK_EXP   = {category:"Raw Materials",desc:"",amount:"",date:todayStr()};
+
+/* ════════════════════════════════════════
+   PURE HELPER FUNCTIONS
+════════════════════════════════════════ */
+function peso(n){
+  return "\u20B1" + Number(n).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function todayStr(){
+  return new Date().toISOString().slice(0,10);
+}
+function uid(p){
+  return p + Date.now() + Math.floor(Math.random()*9999);
+}
+function r2(n){
+  return Math.round(n*100)/100;
+}
+function orderTotal(order){
+  return order.menus.reduce(function(s,mid){
+    var m = MENU_CATALOG.find(function(x){return x.id===mid;});
+    return s + (m ? m.price_per_pax * order.pax : 0);
+  }, 0);
+}
+function computeMaterials(menus, pax){
+  var needed = {};
+  menus.forEach(function(mid){
+    var menu = MENU_CATALOG.find(function(m){return m.id===mid;});
+    if(!menu) return;
+    menu.ingredients.forEach(function(ing){
+      needed[ing.id] = (needed[ing.id]||0) + ing.qty * pax;
+    });
+  });
+  return needed;
+}
+function computeShortfall(needed, inventory){
+  var sf = {};
+  Object.keys(needed).forEach(function(id){
+    var qty = needed[id];
+    var inv = inventory.find(function(i){return i.id===id;});
+    var stock = inv ? inv.stock : 0;
+    if(qty > stock) sf[id] = {needed:qty, stock:stock, shortage: qty-stock};
+  });
+  return sf;
+}
+
+/* ════════════════════════════════════════
+   SHARED UI COMPONENTS  (module level)
+════════════════════════════════════════ */
+function Btn(props){
+  var color     = props.color || C.gold;
+  var textColor = props.textColor || (color===C.gold ? "#0d0f14" : "#fff");
+  var sm        = props.sm;
+  return (
+    <button
+      onClick={props.onClick}
+      style={Object.assign({
+        padding:   sm ? "6px 14px" : "10px 22px",
+        borderRadius: sm ? 6 : 8,
+        border:    "none",
+        background: color,
+        color:      textColor,
+        fontSize:   sm ? 11 : 12,
+        fontWeight: 700,
+        letterSpacing: .7,
+        textTransform: "uppercase",
+      }, props.style||{})}
+    >
+      {props.children}
+    </button>
+  );
+}
+
+function Badge(props){
+  return (
+    <span style={{display:"inline-block",padding:"3px 11px",borderRadius:20,fontSize:10,
+      fontWeight:700,background:props.color+"33",color:props.color}}>
+      {props.label}
+    </span>
+  );
+}
+
+function Tag(props){
+  return (
+    <span style={{display:"inline-block",padding:"2px 9px",borderRadius:20,fontSize:10,
+      fontWeight:700,background:props.color+"22",color:props.color,
+      border:"1px solid "+props.color+"44"}}>
+      {props.label}
+    </span>
+  );
+}
+
+function PageTitle(props){
+  return (
+    <div style={{marginBottom:20}}>
+      <div style={{fontSize:26,fontWeight:700,color:C.text,fontFamily:"'Playfair Display',serif"}}>{props.title}</div>
+      {props.sub && <div style={{fontSize:10,letterSpacing:2,textTransform:"uppercase",color:C.dim,marginTop:3}}>{props.sub}</div>}
+    </div>
+  );
+}
+
+function SectionLabel(props){
+  return <div style={{fontSize:13,fontWeight:700,color:C.gold,marginBottom:14}}>{props.label}</div>;
+}
+
+function EmptyMsg(props){
+  return <div style={{textAlign:"center",color:C.dim,padding:"32px 0",fontSize:13}}>{props.msg}</div>;
+}
+
+function Card(props){
+  return (
+    <div style={Object.assign({
+      background:C.surface,
+      border:"1px solid "+(props.borderColor||C.border),
+      borderRadius:12,
+      padding:props.pad||20,
+      marginBottom:props.mb||14,
+    }, props.style||{})}>
+      {props.children}
+    </div>
+  );
+}
+
+var inputStyle = {
+  width:"100%", padding:"9px 13px", borderRadius:8,
+  border:"1px solid "+C.border, background:C.bg,
+  color:C.text, fontSize:13,
+};
+var labelStyle = {fontSize:10,letterSpacing:2,textTransform:"uppercase",color:C.dim,marginBottom:5,display:"block"};
+var thStyle    = {padding:"10px 14px",textAlign:"left",fontSize:10,letterSpacing:2,textTransform:"uppercase",color:C.dim,borderBottom:"1px solid "+C.border,whiteSpace:"nowrap"};
+var tdStyle    = {padding:"10px 14px",borderBottom:"1px solid #1a1a14",color:"#c8bfa8",fontSize:13};
+
+/* ════════════════════════════════════════
+   VIEW: DASHBOARD
+════════════════════════════════════════ */
+function DashboardView(props){
+  var orders        = props.orders;
+  var expenses      = props.expenses;
+  var inventory     = props.inventory;
+  var totalIncome   = props.totalIncome;
+  var totalExpenses = props.totalExpenses;
+  var netProfit     = props.netProfit;
+  var upcomingOrders= props.upcomingOrders;
+  var lowStock      = props.lowStock;
+  var onGoToOrders  = props.onGoToOrders;
+
+  var expByCategory = {};
+  EXP_CATS.forEach(function(cat){
+    expByCategory[cat] = expenses.filter(function(e){return e.category===cat;})
+      .reduce(function(s,e){return s+e.amount;},0);
+  });
+
+  return (
+    <div className="fade">
+      <PageTitle title="Command Center" sub="Live business overview"/>
+
+      {/* KPI Row */}
+      <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:14,marginBottom:22}}>
+        {[
+          {label:"Projected Revenue", val:peso(totalIncome),   color:C.gold,  icon:"💰"},
+          {label:"Total Expenses",    val:peso(totalExpenses), color:C.red,   icon:"📤"},
+          {label:"Net Profit",        val:peso(netProfit),     color:netProfit>=0?C.green:C.red, icon:"📊"},
+          {label:"Upcoming Events",   val:upcomingOrders.length, color:C.blue, icon:"📅"},
+        ].map(function(st,i){
+          return (
+            <Card key={i} borderColor={st.color+"55"} mb={0} pad={18}>
+              <div style={{fontSize:22,marginBottom:8}}>{st.icon}</div>
+              <div style={{fontSize:22,fontWeight:700,color:st.color,fontFamily:"'Playfair Display',serif",marginBottom:2}}>{st.val}</div>
+              <div style={{fontSize:10,letterSpacing:2,textTransform:"uppercase",color:C.dim}}>{st.label}</div>
+            </Card>
+          );
+        })}
+      </div>
+
+      {/* Low stock alert */}
+      {lowStock.length > 0 && (
+        <div style={{background:"#1a0a0a",border:"1px solid "+C.red+"55",borderRadius:12,padding:"14px 18px",marginBottom:14}}>
+          <div style={{color:C.red,fontWeight:700,fontSize:13,marginBottom:8}}>
+            ⚠ Low Stock Alert — {lowStock.length} item{lowStock.length>1?"s":""} need restocking
+          </div>
+          <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
+            {lowStock.map(function(i){ return <Tag key={i.id} label={i.name+": "+i.stock+" "+i.unit} color={C.red}/>; })}
+          </div>
+        </div>
+      )}
+
+      <div style={{display:"grid",gridTemplateColumns:"1.4fr 1fr",gap:16}}>
+        {/* Upcoming events */}
+        <Card>
+          <SectionLabel label="Upcoming Events"/>
+          {upcomingOrders.length === 0
+            ? <EmptyMsg msg="No upcoming events"/>
+            : upcomingOrders.slice(0,5).map(function(o){
+              return (
+                <div key={o.id}
+                  onClick={function(){onGoToOrders(o.id);}}
+                  style={{padding:"11px 0",borderBottom:"1px solid #1e1e16",cursor:"pointer",
+                    display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                  <div>
+                    <div style={{fontSize:13,color:C.text,fontWeight:600}}>{o.client}</div>
+                    <div style={{fontSize:11,color:C.muted}}>{o.event} · {o.pax} pax · {o.date}</div>
+                  </div>
+                  <div style={{textAlign:"right"}}>
+                    <div style={{fontSize:13,color:C.gold,fontWeight:700}}>{peso(orderTotal(o))}</div>
+                    <Badge label={o.status} color={STATUS_COLOR[o.status]||"#888"}/>
+                  </div>
+                </div>
+              );
+            })
+          }
+        </Card>
+
+        {/* Expense breakdown */}
+        <Card>
+          <SectionLabel label="Expense Breakdown"/>
+          {EXP_CATS.slice(0,5).map(function(cat){
+            var amt = expByCategory[cat]||0;
+            var pct = totalExpenses > 0 ? amt/totalExpenses*100 : 0;
+            return (
+              <div key={cat} style={{marginBottom:12}}>
+                <div style={{display:"flex",justifyContent:"space-between",fontSize:12,color:"#c8bfa8",marginBottom:4}}>
+                  <span>{cat}</span><span>{peso(amt)}</span>
+                </div>
+                <div style={{height:4,borderRadius:2,background:"#1e1e16"}}>
+                  <div style={{height:4,borderRadius:2,background:C.gold,width:pct+"%",transition:"width .5s"}}/>
+                </div>
+              </div>
+            );
+          })}
+          <div style={{marginTop:14,paddingTop:12,borderTop:"1px solid "+C.border,display:"flex",justifyContent:"space-between"}}>
+            <span style={{fontSize:11,color:C.dim}}>TOTAL EXPENSES</span>
+            <span style={{fontSize:14,color:C.red,fontWeight:700}}>{peso(totalExpenses)}</span>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+/* ════════════════════════════════════════
+   SUBCOMPONENT: ORDER DETAIL (module level)
+════════════════════════════════════════ */
+function OrderDetail(props){
+  var order     = props.order;
+  var inventory = props.inventory;
+  var onChangeStatus = props.onChangeStatus;
+
+  var needed = computeMaterials(order.menus, order.pax);
+  var sf     = computeShortfall(needed, inventory);
+  var tot    = orderTotal(order);
+
+  return (
+    <div style={{marginTop:18,paddingTop:18,borderTop:"1px solid "+C.border}}>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:16}}>
+        {/* Materials */}
+        <div>
+          <div style={{fontSize:10,letterSpacing:2,textTransform:"uppercase",color:C.gold,marginBottom:10}}>Materials Required</div>
+          {Object.keys(needed).map(function(id){
+            var qty  = needed[id];
+            var ing  = inventory.find(function(i){return i.id===id;});
+            var short= sf[id];
+            return (
+              <div key={id} style={{display:"flex",justifyContent:"space-between",padding:"4px 0",fontSize:12,borderBottom:"1px solid #1a1a14"}}>
+                <span style={{color:"#c8bfa8"}}>{ing ? ing.name : id}</span>
+                <span style={{color:short?C.red:C.green,fontWeight:600}}>{r2(qty)} {ing ? ing.unit : ""}</span>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Shortfall */}
+        <div>
+          <div style={{fontSize:10,letterSpacing:2,textTransform:"uppercase",color:C.gold,marginBottom:10}}>Shortfall vs Inventory</div>
+          {Object.keys(sf).length === 0
+            ? <div style={{fontSize:12,color:C.green}}>✓ All materials available in stock</div>
+            : Object.keys(sf).map(function(id){
+              var s   = sf[id];
+              var ing = inventory.find(function(i){return i.id===id;});
+              return (
+                <div key={id} style={{padding:"4px 0",fontSize:12,borderBottom:"1px solid #1a1a14"}}>
+                  <div style={{color:C.red,fontWeight:600}}>{ing ? ing.name : id}</div>
+                  <div style={{color:C.muted}}>
+                    Need {r2(s.needed)} · Stock {s.stock} · <span style={{color:C.amber}}>Buy {r2(s.shortage)} {ing ? ing.unit : ""}</span>
+                  </div>
+                </div>
+              );
+            })
+          }
+        </div>
+
+        {/* Financial */}
+        <div>
+          <div style={{fontSize:10,letterSpacing:2,textTransform:"uppercase",color:C.gold,marginBottom:10}}>Financial Summary</div>
+          {order.menus.map(function(mid){
+            var m = MENU_CATALOG.find(function(x){return x.id===mid;});
+            if(!m) return null;
+            return (
+              <div key={mid} style={{display:"flex",justifyContent:"space-between",padding:"4px 0",fontSize:12,borderBottom:"1px solid #1a1a14"}}>
+                <span style={{color:"#c8bfa8"}}>{m.name}</span>
+                <span style={{color:C.gold}}>{peso(m.price_per_pax*order.pax)}</span>
+              </div>
+            );
+          })}
+          <div style={{display:"flex",justifyContent:"space-between",padding:"8px 0",borderTop:"1px solid "+C.border,marginTop:4}}>
+            <span style={{fontSize:11,color:C.dim,fontWeight:700}}>TOTAL</span>
+            <span style={{color:C.gold,fontWeight:700}}>{peso(tot)}</span>
+          </div>
+          <div style={{display:"flex",justifyContent:"space-between",padding:"3px 0"}}>
+            <span style={{fontSize:11,color:C.dim}}>Downpayment</span>
+            <span style={{color:"#c8bfa8",fontSize:12}}>{peso(order.downpayment)}</span>
+          </div>
+          <div style={{display:"flex",justifyContent:"space-between",padding:"3px 0"}}>
+            <span style={{fontSize:11,color:C.dim}}>Balance</span>
+            <span style={{color:C.green,fontSize:13,fontWeight:700}}>{peso(tot-order.downpayment)}</span>
+          </div>
+        </div>
+      </div>
+
+      {order.notes && (
+        <div style={{marginTop:12,padding:"9px 13px",background:C.bg,borderRadius:8,fontSize:12,color:C.muted}}>
+          📝 {order.notes}
+        </div>
+      )}
+
+      {/* Status change */}
+      <div style={{display:"flex",gap:8,marginTop:14,flexWrap:"wrap",alignItems:"center"}}>
+        <span style={{fontSize:11,color:C.dim}}>Change status:</span>
+        {["Confirmed","Pending","Completed","Cancelled"].filter(function(s){return s!==order.status;}).map(function(s){
+          return (
+            <Btn key={s} sm color={STATUS_COLOR[s]+"44"} textColor={STATUS_COLOR[s]}
+              onClick={function(e){e.stopPropagation(); onChangeStatus(order.id, s);}}>
+              {s}
+            </Btn>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ════════════════════════════════════════
+   VIEW: ORDERS
+════════════════════════════════════════ */
+function OrdersView(props){
+  var orders         = props.orders;
+  var inventory      = props.inventory;
+  var expandedOrder  = props.expandedOrder;
+  var onExpand       = props.onExpand;
+  var onNewOrder     = props.onNewOrder;
+  var onEditOrder    = props.onEditOrder;
+  var onDeleteOrder  = props.onDeleteOrder;
+  var onChangeStatus = props.onChangeStatus;
+
+  return (
+    <div className="fade">
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:22}}>
+        <PageTitle title="Orders & Bookings" sub={orders.length+" total orders"}/>
+        <Btn onClick={onNewOrder}>+ New Order</Btn>
+      </div>
+
+      {["Confirmed","Pending","Completed","Cancelled"].map(function(status){
+        var list = orders.filter(function(o){return o.status===status;});
+        if(!list.length) return null;
+        var sc = STATUS_COLOR[status]||"#888";
+        return (
+          <div key={status} style={{marginBottom:26}}>
+            <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:10}}>
+              <div style={{width:8,height:8,borderRadius:"50%",background:sc}}/>
+              <span style={{fontSize:10,letterSpacing:2,textTransform:"uppercase",color:sc,fontWeight:700}}>{status}</span>
+              <span style={{fontSize:11,color:"#3a3028"}}>({list.length})</span>
+            </div>
+            {list.map(function(o){
+              var tot  = orderTotal(o);
+              var bal  = tot - o.downpayment;
+              var open = expandedOrder === o.id;
+              return (
+                <div key={o.id}
+                  style={{background:C.surface,border:"1px solid "+(open?C.gold:C.border),borderRadius:12,padding:20,marginBottom:12,cursor:"pointer",transition:"border .2s"}}
+                  onClick={function(){onExpand(open ? null : o.id);}}>
+                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
+                    <div style={{flex:1}}>
+                      <div style={{fontSize:15,fontWeight:700,color:C.text,marginBottom:2}}>{o.client}</div>
+                      <div style={{fontSize:12,color:C.muted,marginBottom:8}}>{o.event} · {o.venue}</div>
+                      <div style={{display:"flex",gap:14,flexWrap:"wrap",marginBottom:8}}>
+                        <span style={{fontSize:12,color:"#c8bfa8"}}>📅 {o.date}</span>
+                        <span style={{fontSize:12,color:"#c8bfa8"}}>👥 {o.pax} pax</span>
+                        <span style={{fontSize:12,color:"#c8bfa8"}}>📞 {o.contact}</span>
+                      </div>
+                      <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
+                        {o.menus.map(function(mid){
+                          var m = MENU_CATALOG.find(function(x){return x.id===mid;});
+                          return m ? <Tag key={mid} label={m.name} color={CAT_COLOR[m.category]||"#888"}/> : null;
+                        })}
+                      </div>
+                    </div>
+                    <div style={{textAlign:"right",minWidth:150}}>
+                      <div style={{fontSize:20,fontWeight:700,color:C.gold,fontFamily:"'Playfair Display',serif"}}>{peso(tot)}</div>
+                      <div style={{fontSize:11,color:C.dim}}>DP: {peso(o.downpayment)}</div>
+                      <div style={{fontSize:13,color:C.green,fontWeight:600,marginBottom:6}}>Bal: {peso(bal)}</div>
+                      <Badge label={o.status} color={STATUS_COLOR[o.status]||"#888"}/>
+                      <div style={{display:"flex",gap:6,marginTop:8,justifyContent:"flex-end"}}>
+                        <Btn sm color="#1e2a3a" textColor={C.blue}
+                          onClick={function(e){e.stopPropagation(); onEditOrder(o);}}>✏ Edit</Btn>
+                        <Btn sm color="#2a1010" textColor={C.red}
+                          onClick={function(e){e.stopPropagation(); onDeleteOrder(o.id);}}>🗑</Btn>
+                      </div>
+                    </div>
+                  </div>
+                  {open && (
+                    <OrderDetail order={o} inventory={inventory} onChangeStatus={onChangeStatus}/>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+      {orders.length === 0 && <EmptyMsg msg="No orders yet. Click '+ New Order' to get started."/>}
+    </div>
+  );
+}
+
+/* ════════════════════════════════════════
+   VIEW: CALENDAR
+════════════════════════════════════════ */
+function CalendarView(props){
+  var calMonth      = props.calMonth;
+  var orders        = props.orders;
+  var onPrevMonth   = props.onPrevMonth;
+  var onNextMonth   = props.onNextMonth;
+  var onClickOrder  = props.onClickOrder;
+
+  var y     = calMonth.getFullYear();
+  var m     = calMonth.getMonth();
+  var first = new Date(y,m,1).getDay();
+  var total = new Date(y,m+1,0).getDate();
+  var today = todayStr();
+
+  var cells = [];
+  for(var i=0;i<first;i++) cells.push(null);
+  for(var d=1;d<=total;d++) cells.push(d);
+
+  function ordersOnDay(day){
+    var ds = y+"-"+("0"+(m+1)).slice(-2)+"-"+("0"+day).slice(-2);
+    return orders.filter(function(o){return o.date===ds;});
+  }
+
+  return (
+    <div className="fade">
+      <PageTitle title="Event Calendar" sub="Visual booking overview"/>
+      <Card>
+        <div style={{display:"flex",alignItems:"center",gap:16,marginBottom:20}}>
+          <Btn sm color="#1e1e16" textColor="#c8bfa8" onClick={onPrevMonth}>‹</Btn>
+          <div style={{fontSize:20,fontWeight:700,color:C.gold,flex:1,textAlign:"center",fontFamily:"'Playfair Display',serif"}}>
+            {MONTH_NAMES[m]} {y}
+          </div>
+          <Btn sm color="#1e1e16" textColor="#c8bfa8" onClick={onNextMonth}>›</Btn>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:4,marginBottom:6}}>
+          {["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(function(d){
+            return <div key={d} style={{textAlign:"center",fontSize:10,letterSpacing:2,color:C.dim,padding:"4px 0"}}>{d}</div>;
+          })}
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:4}}>
+          {cells.map(function(day,i){
+            if(!day) return <div key={"e"+i}/>;
+            var ds = y+"-"+("0"+(m+1)).slice(-2)+"-"+("0"+day).slice(-2);
+            var dayOrders = ordersOnDay(day);
+            var isToday   = ds === today;
+            return (
+              <div key={day} style={{
+                minHeight:72,
+                background: isToday?"#1e1a0a":C.bg,
+                border:"1px solid "+(dayOrders.length?C.gold:C.border),
+                borderRadius:6, padding:5
+              }}>
+                <div style={{fontSize:11,fontWeight:isToday?700:400,marginBottom:3,
+                  color:isToday?C.gold:dayOrders.length?"#c8bfa8":"#3a3028"}}>{day}</div>
+                {dayOrders.map(function(o){
+                  var sc = STATUS_COLOR[o.status]||"#888";
+                  return (
+                    <div key={o.id}
+                      onClick={function(){onClickOrder(o.id);}}
+                      style={{fontSize:9,background:sc+"33",color:sc,borderRadius:3,
+                        padding:"2px 4px",marginBottom:2,cursor:"pointer",
+                        overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
+                      {o.client}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+      <div style={{display:"flex",gap:16,flexWrap:"wrap",marginTop:6}}>
+        {Object.keys(STATUS_COLOR).map(function(s){
+          return (
+            <div key={s} style={{display:"flex",alignItems:"center",gap:6,fontSize:11,color:"#c8bfa8"}}>
+              <div style={{width:10,height:10,borderRadius:"50%",background:STATUS_COLOR[s]}}/>
+              {s}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ════════════════════════════════════════
+   VIEW: INVENTORY
+════════════════════════════════════════ */
+function InventoryView(props){
+  var inventory   = props.inventory;
+  var invSearch   = props.invSearch;
+  var onSearch    = props.onSearch;
+  var onEditStock = props.onEditStock;
+
+  var lowCount  = inventory.filter(function(i){return i.stock<5;}).length;
+  var filtered  = inventory.filter(function(i){
+    return i.name.toLowerCase().indexOf(invSearch.toLowerCase()) >= 0;
+  });
+  var totalVal  = inventory.reduce(function(s,i){return s+i.stock*i.cost;},0);
+
+  function stockStatus(stock){
+    if(stock<3) return {label:"Critical",color:C.red};
+    if(stock<5) return {label:"Low",     color:C.amber};
+    return              {label:"Good",   color:C.green};
+  }
+
+  return (
+    <div className="fade">
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:22}}>
+        <PageTitle title="Inventory" sub={lowCount+" items low · real-time stock"}/>
+        <input placeholder="🔍  Search ingredient..."
+          value={invSearch} onChange={function(e){onSearch(e.target.value);}}
+          style={Object.assign({},inputStyle,{width:220})}/>
+      </div>
+      <div style={{overflowX:"auto"}}>
+        <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+          <thead>
+            <tr>
+              {["Ingredient","Unit","Cost / Unit","Current Stock","Stock Value","Status","Action"].map(function(h){
+                return <th key={h} style={thStyle}>{h}</th>;
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.length === 0 && (
+              <tr><td colSpan={7} style={Object.assign({},tdStyle,{textAlign:"center",color:C.dim,padding:30})}>No ingredients found</td></tr>
+            )}
+            {filtered.map(function(item){
+              var val  = r2(item.stock * item.cost);
+              var ss   = stockStatus(item.stock);
+              var pct  = Math.min(100, item.stock/20*100);
+              return (
+                <tr key={item.id}>
+                  <td style={tdStyle}><strong style={{color:C.text}}>{item.name}</strong></td>
+                  <td style={tdStyle}>{item.unit}</td>
+                  <td style={tdStyle}>{peso(item.cost)}</td>
+                  <td style={tdStyle}>
+                    <div style={{display:"flex",alignItems:"center",gap:10}}>
+                      <div style={{flex:1,height:4,background:"#1e1e16",borderRadius:2,minWidth:50}}>
+                        <div style={{height:4,borderRadius:2,background:ss.color,width:pct+"%"}}/>
+                      </div>
+                      <span style={{fontWeight:700,color:ss.color,minWidth:60}}>{item.stock} {item.unit}</span>
+                    </div>
+                  </td>
+                  <td style={tdStyle}>{peso(val)}</td>
+                  <td style={tdStyle}><Badge label={ss.label} color={ss.color}/></td>
+                  <td style={tdStyle}>
+                    <Btn sm onClick={function(){onEditStock(Object.assign({},item));}}>Edit Stock</Btn>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div style={{background:C.surface,border:"1px solid "+C.border,borderRadius:12,padding:"16px 20px",
+        marginTop:16,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <span style={{fontSize:11,color:C.dim,letterSpacing:2,textTransform:"uppercase"}}>Total Inventory Value</span>
+        <span style={{fontSize:22,fontWeight:700,color:C.gold,fontFamily:"'Playfair Display',serif"}}>{peso(totalVal)}</span>
+      </div>
+    </div>
+  );
+}
+
+/* ════════════════════════════════════════
+   VIEW: PURCHASE ORDERS
+════════════════════════════════════════ */
+function POView(props){
+  var purchaseOrders = props.purchaseOrders;
+  var orders         = props.orders;
+  var openPO         = props.openPO;
+  var onTogglePO     = props.onTogglePO;
+  var onUpdateStatus = props.onUpdateStatus;
+
+  return (
+    <div className="fade">
+      <PageTitle title="Purchase Orders" sub="Auto-generated from event bookings"/>
+      {purchaseOrders.length === 0 && (
+        <Card>
+          <EmptyMsg msg="No purchase orders yet. Add an order with stock shortages to auto-generate POs."/>
+        </Card>
+      )}
+      {purchaseOrders.map(function(po){
+        var linked = orders.find(function(o){return o.id===po.orderId;});
+        var open   = openPO === po.id;
+        var sc     = po.status==="Draft"?C.amber:po.status==="Sent"?C.blue:C.green;
+        return (
+          <div key={po.id}
+            style={{background:C.surface,border:"1px solid "+(open?C.gold:C.border),borderRadius:12,padding:20,marginBottom:14,cursor:"pointer",transition:"border .2s"}}
+            onClick={function(){onTogglePO(open?null:po.id);}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
+              <div>
+                <div style={{fontSize:14,fontWeight:700,color:C.text,marginBottom:3,fontFamily:"'Playfair Display',serif"}}>
+                  {po.id.toUpperCase().replace("PO","PO-")}
+                </div>
+                <div style={{fontSize:11,color:C.dim}}>
+                  For: <strong style={{color:"#c8bfa8"}}>{linked?linked.client:"Unknown"}</strong>
+                  {linked?" · "+linked.event:""} · {po.date}
+                </div>
+                <div style={{fontSize:11,color:C.muted,marginTop:3}}>Supplier: {po.supplier}</div>
+              </div>
+              <div style={{textAlign:"right"}}>
+                <div style={{fontSize:20,fontWeight:700,color:C.gold,fontFamily:"'Playfair Display',serif"}}>{peso(po.total)}</div>
+                <Badge label={po.status} color={sc}/>
+                <div style={{fontSize:11,color:C.dim,marginTop:4}}>{po.items.length} line item{po.items.length>1?"s":""}</div>
+              </div>
+            </div>
+            {open && (
+              <div style={{marginTop:16,paddingTop:16,borderTop:"1px solid "+C.border}}>
+                <table style={{width:"100%",borderCollapse:"collapse",fontSize:13,marginBottom:14}}>
+                  <thead>
+                    <tr>{["Item","Qty","Unit","Unit Cost","Total"].map(function(h){return <th key={h} style={thStyle}>{h}</th>;})}</tr>
+                  </thead>
+                  <tbody>
+                    {po.items.map(function(item,idx){
+                      return (
+                        <tr key={idx}>
+                          <td style={tdStyle}><strong style={{color:C.text}}>{item.name}</strong></td>
+                          <td style={tdStyle}>{item.qty}</td>
+                          <td style={tdStyle}>{item.unit}</td>
+                          <td style={tdStyle}>{peso(item.unitCost)}</td>
+                          <td style={tdStyle}><strong style={{color:C.gold}}>{peso(item.total)}</strong></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                  <div style={{display:"flex",gap:8}}>
+                    {po.status==="Draft" && (
+                      <Btn sm color={C.blue+"33"} textColor={C.blue}
+                        onClick={function(e){e.stopPropagation(); onUpdateStatus(po.id,"Sent");}}>✓ Mark as Sent</Btn>
+                    )}
+                    {po.status==="Sent" && (
+                      <Btn sm color={C.green+"33"} textColor={C.green}
+                        onClick={function(e){e.stopPropagation(); onUpdateStatus(po.id,"Received");}}>✓ Mark Received</Btn>
+                    )}
+                    {po.status==="Received" && (
+                      <span style={{fontSize:11,color:C.green}}>✓ Order Received</span>
+                    )}
+                  </div>
+                  <div style={{fontSize:14,fontWeight:700,color:C.gold}}>Grand Total: {peso(po.total)}</div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ════════════════════════════════════════
+   VIEW: FINANCES
+════════════════════════════════════════ */
+function FinancesView(props){
+  var orders        = props.orders;
+  var expenses      = props.expenses;
+  var totalIncome   = props.totalIncome;
+  var totalExpenses = props.totalExpenses;
+  var netProfit     = props.netProfit;
+  var onAddExpense  = props.onAddExpense;
+
+  return (
+    <div className="fade">
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:22}}>
+        <PageTitle title="Finances" sub="Income · Expenses · Profitability"/>
+        <Btn onClick={onAddExpense}>+ Add Expense</Btn>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:14,marginBottom:22}}>
+        {[
+          {label:"Total Revenue",  val:totalIncome,   color:C.green},
+          {label:"Total Expenses", val:totalExpenses, color:C.red},
+          {label:"Net Profit",     val:netProfit,     color:netProfit>=0?C.gold:C.red},
+        ].map(function(st,i){
+          return (
+            <Card key={i} borderColor={st.color+"55"} mb={0}>
+              <div style={{fontSize:22,fontWeight:700,color:st.color,fontFamily:"'Playfair Display',serif"}}>{peso(st.val)}</div>
+              <div style={{fontSize:10,letterSpacing:2,textTransform:"uppercase",color:C.dim,marginTop:4}}>{st.label}</div>
+            </Card>
+          );
+        })}
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"1.3fr 1fr",gap:16}}>
+        <Card>
+          <SectionLabel label="Expense Log"/>
+          <div style={{overflowX:"auto"}}>
+            <table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
+              <thead>
+                <tr>{["Ref","Date","Category","Description","Amount"].map(function(h){return <th key={h} style={thStyle}>{h}</th>;})}</tr>
+              </thead>
+              <tbody>
+                {expenses.length===0 && (
+                  <tr><td colSpan={5} style={Object.assign({},tdStyle,{textAlign:"center",color:C.dim,padding:24})}>No expenses recorded</td></tr>
+                )}
+                {expenses.map(function(e){
+                  return (
+                    <tr key={e.id}>
+                      <td style={Object.assign({},tdStyle,{fontSize:10,color:C.dim})}>{e.ref}</td>
+                      <td style={tdStyle}>{e.date}</td>
+                      <td style={tdStyle}><Tag label={e.category} color={C.gold}/></td>
+                      <td style={tdStyle}>{e.desc}</td>
+                      <td style={tdStyle}><strong style={{color:C.red}}>{peso(e.amount)}</strong></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+        <Card>
+          <SectionLabel label="Revenue by Event"/>
+          {orders.filter(function(o){return o.status!=="Cancelled";}).map(function(o){
+            var tot = orderTotal(o);
+            var bal = tot - o.downpayment;
+            return (
+              <div key={o.id} style={{padding:"10px 0",borderBottom:"1px solid #1a1a14"}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
+                  <div>
+                    <div style={{fontSize:13,color:C.text,fontWeight:600}}>{o.client}</div>
+                    <div style={{fontSize:11,color:C.dim,marginBottom:4}}>{o.date} · {o.pax} pax</div>
+                    <Badge label={o.status} color={STATUS_COLOR[o.status]||"#888"}/>
+                  </div>
+                  <div style={{textAlign:"right"}}>
+                    <div style={{fontSize:14,color:C.green,fontWeight:700}}>{peso(tot)}</div>
+                    <div style={{fontSize:10,color:C.dim}}>DP: {peso(o.downpayment)}</div>
+                    <div style={{fontSize:11,color:C.amber}}>Bal: {peso(bal)}</div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          {orders.filter(function(o){return o.status!=="Cancelled";}).length===0 && <EmptyMsg msg="No revenue data"/>}
+          <div style={{marginTop:14,paddingTop:12,borderTop:"1px solid "+C.border,display:"flex",justifyContent:"space-between"}}>
+            <span style={{fontSize:11,color:C.dim}}>TOTAL REVENUE</span>
+            <span style={{fontSize:15,color:C.gold,fontWeight:700}}>{peso(totalIncome)}</span>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+/* ════════════════════════════════════════
+   MODAL: ORDER FORM
+════════════════════════════════════════ */
+function OrderFormModal(props){
+  var oForm       = props.oForm;
+  var setOForm    = props.setOForm;
+  var matPreview  = props.matPreview;
+  var formTotal   = props.formTotal;
+  var editingId   = props.editingId;
+  var onSave      = props.onSave;
+  var onClose     = props.onClose;
+  var onToggleMenu= props.onToggleMenu;
+
+  var fields = [
+    {label:"Client Name *",    key:"client",      type:"text",   ph:"e.g. Santos Family"},
+    {label:"Event Type *",     key:"event",       type:"text",   ph:"e.g. Silver Anniversary"},
+    {label:"Event Date *",     key:"date",        type:"date",   ph:""},
+    {label:"No. of Pax *",    key:"pax",         type:"number", ph:"e.g. 100"},
+    {label:"Venue",            key:"venue",       type:"text",   ph:"e.g. Manila Hotel"},
+    {label:"Contact Number",   key:"contact",     type:"text",   ph:"09XXXXXXXXX"},
+    {label:"Downpayment (₱)", key:"downpayment", type:"number", ph:"0"},
+  ];
+
+  function closeOnBg(e){ if(e.target===e.currentTarget) onClose(); }
+
+  return (
+    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.88)",display:"flex",
+      alignItems:"center",justifyContent:"center",zIndex:200,padding:16}} onClick={closeOnBg}>
+      <div style={{background:C.surface,border:"1px solid #3a3020",borderRadius:16,padding:28,
+        maxWidth:820,width:"100%",maxHeight:"92vh",overflowY:"auto"}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:22}}>
+          <div>
+            <div style={{fontSize:20,fontWeight:700,color:C.gold,fontFamily:"'Playfair Display',serif"}}>
+              {editingId ? "Edit Order" : "New Order / Booking"}
+            </div>
+            <div style={{fontSize:10,color:C.dim,letterSpacing:2,textTransform:"uppercase",marginTop:3}}>
+              Materials auto-calculated on save
+            </div>
+          </div>
+          <Btn sm color="#2a2218" textColor="#c8bfa8" onClick={onClose}>✕ Close</Btn>
+        </div>
+
+        {/* Fields */}
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
+          {fields.map(function(f){
+            return (
+              <div key={f.key}>
+                <label style={labelStyle}>{f.label}</label>
+                <input type={f.type} placeholder={f.ph} value={oForm[f.key]}
+                  onChange={function(e){ setOForm(function(p){return Object.assign({},p,{[f.key]:e.target.value});}); }}
+                  style={inputStyle}/>
+              </div>
+            );
+          })}
+          <div>
+            <label style={labelStyle}>Status</label>
+            <select value={oForm.status}
+              onChange={function(e){ setOForm(function(p){return Object.assign({},p,{status:e.target.value});}); }}
+              style={inputStyle}>
+              {["Pending","Confirmed","Completed","Cancelled"].map(function(st){
+                return <option key={st} value={st}>{st}</option>;
+              })}
+            </select>
+          </div>
+        </div>
+
+        {/* Notes */}
+        <div style={{marginTop:14}}>
+          <label style={labelStyle}>Notes</label>
+          <input placeholder="Special instructions, setup notes..." value={oForm.notes}
+            onChange={function(e){ setOForm(function(p){return Object.assign({},p,{notes:e.target.value});}); }}
+            style={inputStyle}/>
+        </div>
+
+        {/* Menu Picker */}
+        <div style={{marginTop:18}}>
+          <label style={labelStyle}>Select Menu Items * (click to toggle)</label>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8}}>
+            {MENU_CATALOG.map(function(m){
+              var sel = oForm.menus.indexOf(m.id) >= 0;
+              var cc  = CAT_COLOR[m.category]||"#888";
+              return (
+                <div key={m.id} onClick={function(){onToggleMenu(m.id);}}
+                  style={{padding:"9px 11px",borderRadius:8,cursor:"pointer",
+                    border:"1px solid "+(sel?cc:C.border),
+                    background:sel?"#1e1a0a":C.bg,transition:"all .18s"}}>
+                  <Tag label={m.category} color={cc}/>
+                  <div style={{fontSize:12,color:sel?C.text:C.muted,marginTop:5,fontWeight:sel?600:400}}>{m.name}</div>
+                  <div style={{fontSize:10,color:C.dim,marginTop:2}}>{peso(m.price_per_pax)}/pax</div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Material Preview */}
+        {matPreview && (
+          <div style={{marginTop:18,padding:16,background:C.bg,borderRadius:10,border:"1px solid "+C.border}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
+              <span style={{fontSize:12,fontWeight:700,color:C.gold,letterSpacing:.5,textTransform:"uppercase"}}>
+                ⚡ Auto Material Calculation
+              </span>
+              <span style={{fontSize:14,color:C.gold,fontWeight:700}}>Est. Total: {peso(formTotal)}</span>
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:6}}>
+              {matPreview.map(function(m){
+                return (
+                  <div key={m.id} style={{padding:"8px 10px",borderRadius:6,
+                    background:m.shortage>0?"#1a0a0a":"#0a1a0a",
+                    border:"1px solid "+(m.shortage>0?C.red+"33":C.green+"33")}}>
+                    <div style={{fontSize:11,fontWeight:600,color:C.text}}>{m.name}</div>
+                    <div style={{fontSize:10,color:C.muted}}>Need: {m.qty} {m.unit}</div>
+                    <div style={{fontSize:10,color:m.shortage>0?C.red:C.green,fontWeight:600}}>
+                      {m.shortage>0 ? "⚠ Short "+m.shortage+" "+m.unit : "✓ OK ("+m.stock+")"}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {matPreview.some(function(m){return m.shortage>0;}) && (
+              <div style={{marginTop:10,padding:"8px 12px",background:"#1a1208",borderRadius:6,fontSize:11,color:C.amber}}>
+                ⚡ A Purchase Order will be auto-generated for shortfall items upon saving.
+              </div>
+            )}
+          </div>
+        )}
+
+        <div style={{display:"flex",gap:12,marginTop:24,justifyContent:"flex-end"}}>
+          <Btn color="#2a2218" textColor="#c8bfa8" onClick={onClose}>Cancel</Btn>
+          <Btn onClick={onSave}>{editingId ? "Update Order" : "Save Order & Generate PO"}</Btn>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ════════════════════════════════════════
+   MODAL: EXPENSE
+════════════════════════════════════════ */
+function ExpenseModal(props){
+  var eForm    = props.eForm;
+  var setEForm = props.setEForm;
+  var onSave   = props.onSave;
+  var onClose  = props.onClose;
+
+  function closeOnBg(e){ if(e.target===e.currentTarget) onClose(); }
+
+  return (
+    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.88)",display:"flex",
+      alignItems:"center",justifyContent:"center",zIndex:200,padding:16}} onClick={closeOnBg}>
+      <div style={{background:C.surface,border:"1px solid #3a3020",borderRadius:16,padding:28,maxWidth:460,width:"100%"}}>
+        <div style={{fontSize:20,fontWeight:700,color:C.gold,fontFamily:"'Playfair Display',serif",marginBottom:20}}>Add Expense</div>
+        <div style={{display:"flex",flexDirection:"column",gap:14}}>
+          <div>
+            <label style={labelStyle}>Category</label>
+            <select value={eForm.category}
+              onChange={function(e){ setEForm(function(p){return Object.assign({},p,{category:e.target.value});}); }}
+              style={inputStyle}>
+              {EXP_CATS.map(function(c){return <option key={c} value={c}>{c}</option>;})}
+            </select>
+          </div>
+          <div>
+            <label style={labelStyle}>Description</label>
+            <input placeholder="What was this expense for?" value={eForm.desc}
+              onChange={function(e){ setEForm(function(p){return Object.assign({},p,{desc:e.target.value});}); }}
+              style={inputStyle}/>
+          </div>
+          <div>
+            <label style={labelStyle}>Amount (₱)</label>
+            <input type="number" placeholder="0.00" value={eForm.amount}
+              onChange={function(e){ setEForm(function(p){return Object.assign({},p,{amount:e.target.value});}); }}
+              style={inputStyle}/>
+          </div>
+          <div>
+            <label style={labelStyle}>Date</label>
+            <input type="date" value={eForm.date}
+              onChange={function(e){ setEForm(function(p){return Object.assign({},p,{date:e.target.value});}); }}
+              style={inputStyle}/>
+          </div>
+        </div>
+        <div style={{display:"flex",gap:12,marginTop:22,justifyContent:"flex-end"}}>
+          <Btn color="#2a2218" textColor="#c8bfa8" onClick={onClose}>Cancel</Btn>
+          <Btn onClick={onSave}>Save Expense</Btn>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ════════════════════════════════════════
+   MODAL: INVENTORY EDIT
+════════════════════════════════════════ */
+function InvEditModal(props){
+  var item    = props.item;
+  var onChange= props.onChange;
+  var onSave  = props.onSave;
+  var onClose = props.onClose;
+
+  if(!item) return null;
+  function closeOnBg(e){ if(e.target===e.currentTarget) onClose(); }
+
+  return (
+    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.88)",display:"flex",
+      alignItems:"center",justifyContent:"center",zIndex:200,padding:16}} onClick={closeOnBg}>
+      <div style={{background:C.surface,border:"1px solid #3a3020",borderRadius:16,padding:28,maxWidth:380,width:"100%"}}>
+        <div style={{fontSize:18,fontWeight:700,color:C.gold,fontFamily:"'Playfair Display',serif",marginBottom:20}}>
+          Edit Stock: {item.name}
+        </div>
+        <label style={labelStyle}>Current Stock ({item.unit})</label>
+        <input type="number" value={item.stock}
+          onChange={function(e){ onChange(parseFloat(e.target.value)||0); }}
+          style={inputStyle}/>
+        <div style={{marginTop:8,fontSize:11,color:C.dim}}>
+          Cost: {peso(item.cost)}/{item.unit} · Inventory Value: {peso(item.stock*item.cost)}
+        </div>
+        <div style={{display:"flex",gap:12,marginTop:20,justifyContent:"flex-end"}}>
+          <Btn color="#2a2218" textColor="#c8bfa8" onClick={onClose}>Cancel</Btn>
+          <Btn onClick={onSave}>Update Stock</Btn>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ════════════════════════════════════════
+   ROOT APP  (state lives here only)
+════════════════════════════════════════ */
+function App(){
+  var tabState         = useState("dashboard");
+  var tab              = tabState[0];
+  var setTab           = tabState[1];
+
+  var ordersState      = useState(ORDERS_INIT);
+  var orders           = ordersState[0];
+  var setOrders        = ordersState[1];
+
+  var inventoryState   = useState(INGREDIENTS_INIT);
+  var inventory        = inventoryState[0];
+  var setInventory     = inventoryState[1];
+
+  var expensesState    = useState(EXPENSES_INIT);
+  var expenses         = expensesState[0];
+  var setExpenses      = expensesState[1];
+
+  var poState          = useState(PO_INIT);
+  var purchaseOrders   = poState[0];
+  var setPO            = poState[1];
+
+  var showOrderFormState= useState(false);
+  var showOrderForm    = showOrderFormState[0];
+  var setShowOrderForm = showOrderFormState[1];
+
+  var showExpFormState = useState(false);
+  var showExpForm      = showExpFormState[0];
+  var setShowExpForm   = showExpFormState[1];
+
+  var invEditState     = useState(null);
+  var invEditItem      = invEditState[0];
+  var setInvEditItem   = invEditState[1];
+
+  var openPOState      = useState(null);
+  var openPO           = openPOState[0];
+  var setOpenPO        = openPOState[1];
+
+  var expandedOrdState = useState(null);
+  var expandedOrder    = expandedOrdState[0];
+  var setExpandedOrder = expandedOrdState[1];
+
+  var editingIdState   = useState(null);
+  var editingId        = editingIdState[0];
+  var setEditingId     = editingIdState[1];
+
+  var calMonthState    = useState(new Date(2026,3,1));
+  var calMonth         = calMonthState[0];
+  var setCalMonth      = calMonthState[1];
+
+  var invSearchState   = useState("");
+  var invSearch        = invSearchState[0];
+  var setInvSearch     = invSearchState[1];
+
+  var oFormState       = useState(Object.assign({},BLANK_ORDER));
+  var oForm            = oFormState[0];
+  var setOForm         = oFormState[1];
+
+  var eFormState       = useState(Object.assign({},BLANK_EXP));
+  var eForm            = eFormState[0];
+  var setEForm         = eFormState[1];
+
+  /* ── Derived ── */
+  var totalIncome = useMemo(function(){
+    return orders.filter(function(o){return o.status!=="Cancelled";})
+      .reduce(function(s,o){return s+orderTotal(o);},0);
+  },[orders]);
+
+  var totalExpenses = useMemo(function(){
+    return expenses.reduce(function(s,e){return s+e.amount;},0);
+  },[expenses]);
+
+  var netProfit = totalIncome - totalExpenses;
+
+  var upcomingOrders = useMemo(function(){
+    return orders
+      .filter(function(o){return o.date>=todayStr()&&o.status!=="Cancelled";})
+      .sort(function(a,b){return a.date.localeCompare(b.date);});
+  },[orders]);
+
+  var lowStock = inventory.filter(function(i){return i.stock<5;});
+
+  /* ── Material preview ── */
+  var matPreview = useMemo(function(){
+    var pax = parseInt(oForm.pax)||0;
+    if(!oForm.menus.length||!pax) return null;
+    var needed = computeMaterials(oForm.menus, pax);
+    return Object.keys(needed).map(function(id){
+      var qty  = needed[id];
+      var ing  = inventory.find(function(i){return i.id===id;});
+      var stock= ing?ing.stock:0;
+      return {id:id, name:ing?ing.name:id, unit:ing?ing.unit:"", qty:r2(qty), stock:stock, shortage:r2(Math.max(0,qty-stock))};
+    }).sort(function(a,b){return b.shortage-a.shortage;});
+  },[oForm.menus, oForm.pax, inventory]);
+
+  var formTotal = oForm.menus.reduce(function(s,mid){
+    var m = MENU_CATALOG.find(function(x){return x.id===mid;});
+    return s+(m?m.price_per_pax*(parseInt(oForm.pax)||0):0);
+  },0);
+
+  /* ── Actions ── */
+  function toggleMenu(mid){
+    setOForm(function(f){
+      var menus = f.menus.indexOf(mid)>=0 ? f.menus.filter(function(x){return x!==mid;}) : f.menus.concat([mid]);
+      return Object.assign({},f,{menus:menus});
+    });
+  }
+
+  function openNewOrder(){
+    setEditingId(null);
+    setOForm(Object.assign({},BLANK_ORDER));
+    setShowOrderForm(true);
+  }
+
+  function openEditOrder(o){
+    setEditingId(o.id);
+    setOForm({client:o.client,event:o.event,date:o.date,pax:String(o.pax),
+      venue:o.venue,contact:o.contact,downpayment:String(o.downpayment),
+      status:o.status,menus:o.menus.slice(),notes:o.notes||""});
+    setShowOrderForm(true);
+  }
+
+  function closeOrderForm(){
+    setShowOrderForm(false);
+    setEditingId(null);
+  }
+
+  function saveOrder(){
+    if(!oForm.client.trim()||!oForm.date||!oForm.pax||!oForm.menus.length){
+      alert("Please fill in: Client Name, Event Date, No. of Pax, and at least one Menu item.");
+      return;
+    }
+    var pax = parseInt(oForm.pax);
+    var dp  = parseFloat(oForm.downpayment)||0;
+    if(editingId){
+      setOrders(function(prev){
+        return prev.map(function(o){
+          if(o.id!==editingId) return o;
+          return Object.assign({},o,{client:oForm.client,event:oForm.event,date:oForm.date,
+            pax:pax,venue:oForm.venue,contact:oForm.contact,downpayment:dp,
+            status:oForm.status,menus:oForm.menus.slice(),notes:oForm.notes});
+        });
+      });
+    } else {
+      var newOrder = {id:uid("o"),client:oForm.client,event:oForm.event,date:oForm.date,
+        pax:pax,venue:oForm.venue,contact:oForm.contact,downpayment:dp,
+        status:oForm.status,menus:oForm.menus.slice(),notes:oForm.notes,createdAt:todayStr()};
+      setOrders(function(prev){return prev.concat([newOrder]);});
+      // Auto PO
+      var needed = computeMaterials(newOrder.menus, newOrder.pax);
+      var sf     = computeShortfall(needed, inventory);
+      if(Object.keys(sf).length>0){
+        var items = Object.keys(sf).map(function(id){
+          var s   = sf[id];
+          var ing = inventory.find(function(i){return i.id===id;});
+          var qty = r2(Math.ceil(s.shortage*10)/10);
+          var uc  = ing?ing.cost:0;
+          return {name:ing?ing.name:id, qty:qty, unit:ing?ing.unit:"", unitCost:uc, total:r2(qty*uc)};
+        });
+        var poTotal = r2(items.reduce(function(s,i){return s+i.total;},0));
+        setPO(function(prev){return prev.concat([{id:uid("po"),orderId:newOrder.id,supplier:"TBD",
+          items:items,total:poTotal,status:"Draft",date:todayStr()}]);});
+      }
+    }
+    setExpandedOrder(oForm.menus.length?null:null);
+    closeOrderForm();
+    setTab("orders");
+  }
+
+  function deleteOrder(id){
+    if(window.confirm("Delete this order? This cannot be undone.")){
+      setOrders(function(prev){return prev.filter(function(o){return o.id!==id;});});
+      if(expandedOrder===id) setExpandedOrder(null);
+    }
+  }
+
+  function changeOrderStatus(id, newStatus){
+    setOrders(function(prev){
+      return prev.map(function(o){return o.id===id?Object.assign({},o,{status:newStatus}):o;});
+    });
+  }
+
+  function saveExpense(){
+    if(!eForm.desc.trim()||!eForm.amount){ alert("Please fill in all expense fields."); return; }
+    setExpenses(function(prev){
+      var ref = "EXP-"+("00"+(prev.length+1)).slice(-3);
+      return prev.concat([{id:uid("e"),category:eForm.category,desc:eForm.desc,
+        amount:parseFloat(eForm.amount),date:eForm.date,ref:ref}]);
+    });
+    setEForm(Object.assign({},BLANK_EXP));
+    setShowExpForm(false);
+  }
+
+  function updateStock(){
+    setInventory(function(prev){
+      return prev.map(function(i){return i.id===invEditItem.id?Object.assign({},i,{stock:invEditItem.stock}):i;});
+    });
+    setInvEditItem(null);
+  }
+
+  function updatePOStatus(poId, newStatus){
+    setPO(function(prev){
+      return prev.map(function(p){return p.id===poId?Object.assign({},p,{status:newStatus}):p;});
+    });
+  }
+
+  function goToOrders(orderId){
+    setExpandedOrder(orderId);
+    setTab("orders");
+  }
+
+  /* ── Render ── */
+  return (
+    <div style={{minHeight:"100vh",background:C.bg,color:C.text,fontFamily:"'DM Sans',sans-serif",
+      display:"flex",flexDirection:"column",height:"100vh"}}>
+
+      {/* Header */}
+      <div style={{background:"linear-gradient(135deg,#1a1208,#100e08)",borderBottom:"1px solid "+C.border,
+        padding:"0 24px",display:"flex",alignItems:"center",gap:20,height:60,
+        position:"sticky",top:0,zIndex:100,flexShrink:0}}>
+        <div>
+          <div style={{fontSize:20,fontWeight:700,color:C.gold,letterSpacing:1,fontFamily:"'Playfair Display',serif"}}>
+            KAINAN PRO
+          </div>
+          <div style={{fontSize:9,color:C.dim,letterSpacing:3,textTransform:"uppercase",marginTop:-2}}>
+            Catering Management System
+          </div>
+        </div>
+        <nav style={{display:"flex",gap:3,marginLeft:"auto",flexWrap:"wrap"}}>
+          {TABS.map(function(t){
+            var active = tab===t.id;
+            return (
+              <button key={t.id} onClick={function(){setTab(t.id);}}
+                style={{padding:"7px 15px",borderRadius:6,border:"none",
+                  background:active?C.gold:"transparent",
+                  color:active?"#0d0f14":C.muted,
+                  fontSize:11,fontWeight:700,letterSpacing:.8,textTransform:"uppercase"}}>
+                {t.label}
+              </button>
+            );
+          })}
+        </nav>
+        {lowStock.length>0 && (
+          <div className="pulse" style={{background:C.red+"22",border:"1px solid "+C.red+"44",
+            borderRadius:20,padding:"4px 12px",fontSize:11,color:C.red,whiteSpace:"nowrap"}}>
+            ⚠ {lowStock.length} Low Stock
+          </div>
+        )}
+      </div>
+
+      {/* Body */}
+      <div style={{flex:1,overflowY:"auto",padding:24}}>
+        {tab==="dashboard" && (
+          <DashboardView
+            orders={orders}
+            expenses={expenses}
+            inventory={inventory}
+            totalIncome={totalIncome}
+            totalExpenses={totalExpenses}
+            netProfit={netProfit}
+            upcomingOrders={upcomingOrders}
+            lowStock={lowStock}
+            onGoToOrders={goToOrders}
+          />
+        )}
+        {tab==="orders" && (
+          <OrdersView
+            orders={orders}
+            inventory={inventory}
+            expandedOrder={expandedOrder}
+            onExpand={setExpandedOrder}
+            onNewOrder={openNewOrder}
+            onEditOrder={openEditOrder}
+            onDeleteOrder={deleteOrder}
+            onChangeStatus={changeOrderStatus}
+          />
+        )}
+        {tab==="calendar" && (
+          <CalendarView
+            calMonth={calMonth}
+            orders={orders}
+            onPrevMonth={function(){setCalMonth(function(d){return new Date(d.getFullYear(),d.getMonth()-1,1);});}}
+            onNextMonth={function(){setCalMonth(function(d){return new Date(d.getFullYear(),d.getMonth()+1,1);});}}
+            onClickOrder={goToOrders}
+          />
+        )}
+        {tab==="inventory" && (
+          <InventoryView
+            inventory={inventory}
+            invSearch={invSearch}
+            onSearch={setInvSearch}
+            onEditStock={setInvEditItem}
+          />
+        )}
+        {tab==="po" && (
+          <POView
+            purchaseOrders={purchaseOrders}
+            orders={orders}
+            openPO={openPO}
+            onTogglePO={setOpenPO}
+            onUpdateStatus={updatePOStatus}
+          />
+        )}
+        {tab==="finances" && (
+          <FinancesView
+            orders={orders}
+            expenses={expenses}
+            totalIncome={totalIncome}
+            totalExpenses={totalExpenses}
+            netProfit={netProfit}
+            onAddExpense={function(){setEForm(Object.assign({},BLANK_EXP));setShowExpForm(true);}}
+          />
+        )}
+      </div>
+
+      {/* Modals */}
+      {showOrderForm && (
+        <OrderFormModal
+          oForm={oForm}
+          setOForm={setOForm}
+          matPreview={matPreview}
+          formTotal={formTotal}
+          editingId={editingId}
+          onSave={saveOrder}
+          onClose={closeOrderForm}
+          onToggleMenu={toggleMenu}
+        />
+      )}
+      {showExpForm && (
+        <ExpenseModal
+          eForm={eForm}
+          setEForm={setEForm}
+          onSave={saveExpense}
+          onClose={function(){setShowExpForm(false);}}
+        />
+      )}
+      {invEditItem && (
+        <InvEditModal
+          item={invEditItem}
+          onChange={function(v){setInvEditItem(function(p){return Object.assign({},p,{stock:v});});}}
+          onSave={updateStock}
+          onClose={function(){setInvEditItem(null);}}
+        />
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App, null));
+</script>
+</body>
+</html>
